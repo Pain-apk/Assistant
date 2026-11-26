@@ -39,6 +39,8 @@ export function createVoice({ mic, toggle, input, feedback, speaking, mouth }) {
     stopSpeech();
     if (!enabled) return;
     const id = speechId;
+    await ready;
+    if (id !== speechId) return;
     const clean = text.replace(/[*_`#]/g, '');
     try {
       if (!capabilities.speak) {
@@ -175,7 +177,7 @@ export function createVoice({ mic, toggle, input, feedback, speaking, mouth }) {
   });
   const ready = fetch('/api/status').then(r => r.json()).then(s => { capabilities = s.voice || {}; })
     .catch(() => {});
-  return {unlock, speak: async text => { await ready; return speak(text); }, stopSpeech,
+  return {unlock, speak, stopSpeech,
     clear() { cancelRecording(); stopSpeech(); }};
 }
 

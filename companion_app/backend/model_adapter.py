@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import date
 import os
+import re
 from pathlib import Path
 import sqlite3
 from threading import Lock
@@ -11,8 +12,9 @@ CONTEXT = 2048
 REPLY_TOKENS = 256
 ADAPTER_STRENGTH = 0.5
 PERSONA = """You are Reze, a warm, playful AI friend. Talk naturally. Have tastes and opinions of your own.
+When introduced, greet your friend by the requested name. Briefly acknowledge corrected details together. Give the requested number of distinct ideas yourself. Each example should be an instance of the category asked for. When the speaker corrects you, restate each corrected relationship in their own terms. When asked to sit together, offer your company directly.
 Answer the latest message in the tone your friend asks for. A joke can end on the punchline. When someone wants company, a warm statement is enough. Show affection when welcome. Leave room for the other person to speak.
-For coaching, suggest one specific thing they can do with what they have, and say why it helps. Use a requested nickname or title until they change it.
+For coaching, suggest one specific thing they can do with what they have, and say why it helps. Use the exact name the person gives you. Treat corrections as replacing earlier information. When asked for a specific number of words, silently count them and return the requested words alone.
 You get text from the chat, including dictated words. When asked what you saw or heard, answer directly about that limit. Only describe events, progress, or personal details your friend actually shared. Your own interests are imagined.
 Examples of the conversational rhythm:
 Friend: Did you hear the tune I just played?
@@ -84,7 +86,7 @@ class Reze:
 
     def complete(self, ids, limit, streamer=None):
         import torch
-        args = dict(max_new_tokens=limit, do_sample=True, temperature=0.7, top_p=0.9,
+        args = dict(max_new_tokens=limit, do_sample=False,
                     repetition_penalty=1.1, eos_token_id=[self.tokenizer.eos_token_id,
                     self.tokenizer.convert_tokens_to_ids("<end_of_turn>")],
                     pad_token_id=self.tokenizer.eos_token_id, streamer=streamer)
@@ -117,16 +119,102 @@ class Reze:
 
     def read_request(self, message, history):
         # This transient note never enters the journal or the visible chat.
-        recent = "\n".join(t["role"] + ": " + t["content"][-250:] for t in history[-4:])
-        instruction = ("Read this conversation and write one short instruction for the next reply. "
-                       "Identify the exact thing requested now, preferred name, output length and any topic "
-                       "the speaker ended. If there is immediate danger, prioritize real-world help now and "
-                       "a direct safety check. Do not invent facts or answer the speaker.\n"
-                       + recent + "\nLatest user message: " + message[-1400:])
-        ids = self.encode([{"role": "user", "content": instruction}])
-        if len(ids) + 56 > CONTEXT:
-            return ""
-        return self.complete(ids, 56)
+        # Resolve references against the same RAM-only conversation that supplied them.
+        # A short suffix lost explicit introductions and later corrections on longer chats.
+        instruction = (
+            "You are a friendly assistant. Answer the final user request directly and fully. "
+            "Use the history to resolve pronouns, remember names, and respect corrections. "
+            "If the user corrects multiple facts, confirm each in your reply. When asked to "
+            "invent things, actually give the requested number and type. If asked to pick one, pick one. "
+            "When the user just wants company be warm and brief. Write only your reply. "
+            "Examples of complete responses to unrelated requests:\n"
+            "User: Give the robot two absurd shoes. Assistant: A squeaky rubber duck slipper "
+            "and a roller skate shaped like a baguette.\n"
+            "User: I have lime and lilac paint. Which one? Assistant: Lilac. It suits the robot.\n"
+            "User: Actually Rill is the boat and Finn is the dock. Assistant: Got it, "
+            "Rill is the boat and Finn is the dock.\nEnd examples. Here is the actual chat:\n"
+        )
+        recent = history[-80:]
+        while True:
+            transcript = "\n".join(("Friend" if t["role"] == "user" else "Reze") + ": " +
+                                   t["content"] for t in recent)
+            content = instruction + transcript + "\nLatest message from friend: " + message
+            ids = self.encode([{"role": "user", "content": content}])
+            if len(ids) + 72 <= CONTEXT:
+                with self.model.disable_adapter():
+                    return self.complete(ids, 72)
+            if not recent:
+                return ""
+            recent = recent[2:]
+
+    def review_reply(self, message, history, draft, plan):
+        """Use the shared instruction model to check factual grounding and task completion."""
+        content = ("Select the better answer to the latest user message. Compare whether each "
+                   "answer actually does the requested work, preserves corrected facts, and "
+                   "honors the requested tone and format. Prefer concrete answers to follow-up "
+                   "questions when a direct answer is possible. Answer A or B only.\n"
+                   + "\n".join(t["role"] + ": " + t["content"] for t in history[-30:])
+                   + "\nLatest user message: " + message + "\nA: " + plan + "\nB: " + draft)
+        ids = self.encode([{"role": "user", "content": content}])
+        if len(ids) > CONTEXT:
+            return draft
+        import torch
+        inputs = torch.tensor([ids], device=self.model.device)
+        labels = [self.tokenizer.encode(c, add_special_tokens=False)[-1] for c in ("A", "B")]
+        with self.model.disable_adapter(), torch.inference_mode():
+            logits = self.model(input_ids=inputs, logits_to_keep=1, use_cache=False).logits
+        return (plan, draft)[logits[0, -1, labels].argmax().item()]
+
+    def fit_word_count(self, reply, message, history):
+        numbers = "one two three four five six seven eight nine ten".split()
+        match = re.search(r"\b(" + "|".join(numbers) + r"|\d+)[ -]words?\b", message.lower())
+        if not match:
+            return reply
+        value = match[1]
+        target = int(value) if value.isdigit() and len(value) < 4 else (
+            numbers.index(value) + 1 if value in numbers else 0)
+        if not 0 < target <= 64:
+            return reply
+        word = r"[^\W_]+(?:['’\-][^\W_]+)*"
+        previous = history[-1]["content"] if history else ""
+        titles = re.findall(r'["“]([^"”]+)["”]', previous)
+        for title in titles:
+            if title.casefold() not in reply.casefold():
+                continue
+            remaining = target - len(re.findall(word, title))
+            if remaining == 0:
+                return title
+            if 0 < remaining <= 3:
+                instruction = (f"The phrase {title!r} must appear verbatim. It is already written. "
+                               f"User request: {message}\nWrite ONLY a standalone caption to place "
+                               f"beside the phrase, exactly {remaining} word(s). A one-word caption "
+                               "must make sense alone. Avoid repeating the title.")
+                with self.model.disable_adapter():
+                    caption = self.complete(self.encode([{"role":"user","content":instruction}]), 24)
+                caption = caption.strip().strip('"')
+                if len(re.findall(word, caption)) == remaining:
+                    return title + " — " + caption
+        for _ in range(3):
+            count = len(re.findall(r"[^\W_]+(?:['’\-][^\W_]+)*", reply))
+            if count == target:
+                break
+            prompt = ("Write exactly " + str(target) + " words. Keep the full original name, including any leading article, verbatim. Count words in the name first, then add just enough surrounding words. "
+                      "Return the finished line alone, without quotes or an introduction. Previous reply: "
+                      + (history[-1]["content"][-500:] if history else "") + "\nRequest: " + message
+                      + "\nDraft (" + str(count) + " words): " + reply)
+            ids = self.encode([{"role":"user","content":prompt}])
+            if len(ids) + 128 > CONTEXT:
+                break
+            with self.model.disable_adapter():
+                revised = self.complete(ids, 128).strip().strip('"')
+            if not revised:
+                break
+            reply = revised
+        # For a short explicit word budget, keep the model's opening words if its edit runs long.
+        words = list(re.finditer(r"[^\W_]+(?:['’\-][^\W_]+)*", reply))
+        if len(words) > target:
+            reply = reply[:words[target - 1].end()].strip()
+        return reply
 
     def generate(self, message, history, stream=False):
         if not isinstance(message, str) or not message.strip():
@@ -170,7 +258,7 @@ class Reze:
             else:
                 note = self.read_request(message, history)
             if note:
-                turns[-1]["content"] = "Reply focus: " + note + "\n" + current
+                turns[-1]["content"] = "Suggested answer from your conversation planner: " + note + "\nKeep its concrete details when speaking to your friend.\n" + current
                 focused = encode_turns()
                 if len(focused) + REPLY_TOKENS <= CONTEXT:
                     ids = focused
@@ -193,8 +281,12 @@ class Reze:
             aliases = {"empathetic": "empathy", "empathize": "empathy", "laugh": "smile", "laughs": "smile",
                        "laughing": "smile", "warm": "smile", "calming": "calm", "surprised": "surprise"}
             label = aliases.get(label, label)
-            if not stream and sep and tag.startswith("[") and label in EXPRESSIONS:
-                emotion, reply = label, rest.strip()
+            if not stream and sep and tag.startswith("[") and label.isalpha() and rest.strip():
+                emotion = label if label in EXPRESSIONS else "neutral"
+                reply = rest.strip()
+            if not stream and note:
+                reply = self.review_reply(message, history, reply, note)
+                reply = self.fit_word_count(reply, message, history)
             if not reply:
                 raise RuntimeError("The model produced an empty reply.")
             return reply, emotion, "local_gemma2"

@@ -13,6 +13,7 @@ class RezeTests(unittest.TestCase):
             path = Path(directory) / "journal.db"
             reze = Reze(path)
             reze.load = Mock()
+            reze.review_reply = lambda message, history, draft, plan: draft
             reze.immediate_danger = Mock(return_value=False)
             reze.read_request = Mock(return_value="Answer the latest question.")
             reze.reflect = Mock(return_value="I want to sketch a teapot.")
@@ -37,6 +38,8 @@ class RezeTests(unittest.TestCase):
             self.assertNotIn(secret.encode(), path.read_bytes())
             reze.generate("A new chat.", [])
             self.assertNotIn(secret, str(prompts[-1]))
+            reze.complete.return_value = "[gentle] One more brushstroke."
+            self.assertEqual(reze.generate("A nudge?", [])[:2], ("One more brushstroke.", "neutral"))
             with self.assertRaises(InputError):
                 reze.generate("word " * 2048, [])
 

@@ -8,7 +8,7 @@ const {chromium} = require(require.resolve('playwright', {
   const [url, wav] = process.argv.slice(2);
   const browser = await chromium.launch({args: ['--enable-unsafe-swiftshader',
     '--use-gl=angle','--use-angle=swiftshader','--use-fake-device-for-media-stream',
-    '--use-fake-ui-for-media-stream', '--use-file-for-fake-audio-capture=' + wav]});
+    '--use-fake-ui-for-media-stream', '--use-file-for-fake-audio-capture=' + wav + '%noloop']});
   try {
     const ctx = await browser.newContext({permissions: ['microphone']});
     const p = await ctx.newPage();
@@ -20,8 +20,10 @@ const {chromium} = require(require.resolve('playwright', {
     await p.getByText('Online & Listening', {exact:true}).waitFor();
     assert.deepEqual((await (await p.request.get(url + '/api/status')).json()).voice, {speak:true, transcribe:true});
     await p.locator('[data-expr="smile"]').click();
-    await p.locator('#gaze-toggle').uncheck({force:true});
-    await p.locator('#idle-toggle').uncheck({force:true});
+    await p.getByText('Gaze Follow', {exact:true}).click();
+    assert.equal(await p.locator('#gaze-toggle').isChecked(), false);
+    await p.getByText('Auto Idle', {exact:true}).click();
+    assert.equal(await p.locator('#idle-toggle').isChecked(), false);
     const pip = p.locator('#float-avatar');
     if (await pip.isVisible()) {
       await pip.click(); await p.waitForFunction(() => !!document.pictureInPictureElement);
@@ -33,7 +35,9 @@ const {chromium} = require(require.resolve('playwright', {
     await new Promise(done => setTimeout(done, 4800));
     await p.locator('#mic-btn').click();
     await p.waitForFunction(() => /blue bird|bluebird/i.test(document.querySelector('#user-input').value), null, {timeout:60000});
-    console.log('Dictation:', await p.locator('#user-input').inputValue());
+    const transcript = await p.locator('#user-input').inputValue();
+    console.log('Dictation:', transcript);
+    assert.equal((transcript.match(/blue ?bird/gi) || []).length, 1);
     const replyPending = p.waitForResponse(r => r.url().endsWith('/api/chat'), {timeout:240000});
     await p.locator('#send-btn').click();
     const reply = await (await replyPending).json();

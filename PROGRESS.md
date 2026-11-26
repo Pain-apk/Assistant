@@ -6,7 +6,7 @@
 |---|---|---|
 | 0 · Inventory and plan | Complete | Plan and baseline recorded in IMPLEMENTATION_PLAN.md |
 | 1 · Local speech | Passed | 20 WAVs, local Whisper audit, Chromium playback and Adi’s selection of Kokoro Heart |
-| 2 · Spoken conversation | In progress | Fifteen distinct turns, continuity checks and latency log |
+| 2 · Spoken conversation | Passed | Fifteen distinct turns, continuity checks and latency log |
 | 3 · Animation | Pending | State transitions, labeled frames and visual review |
 | 4 · LLM integration | Pending | Validated emotion output and timed end-to-end replay |
 
@@ -42,6 +42,34 @@ Local evidence is under `companion_app/test_outputs/stage-1/comparison-01/`: bot
 - **Failed diagnostic.** In `companion_app/test_outputs/stage-2/preflight-01.jsonl` the model remembered the pencil colors, then offered two guesses for Pip on turn 13 and called Jo “Sarah” on turns 14 and 15. This was a text-only run.
 - **Local work in progress.** Inspect the diffs in `companion_app/backend/model_adapter.py` (broader context for resolving references) and `companion_app/tests/speech_playback.cjs` (reusable audio probe). The backend unit suite passed 3/3. The browser conversation runner, corrected smoke controls, full scored run, and fresh-session checks are outstanding. Stage 2 is open.
 
+## Card 2A passed
+
+Ran `REZE_TTS_ENGINE=kokoro python3 -u companion_app/tests/smoke.py` with an isolated journal. The first successful run revealed repeated microphone input. Disabled Chromium fixture looping and added a single-utterance assertion. The rerun exited 0, transcribed “Hello friend, today I would like to draw a little blue bird.” once, played the Gemma reply, muted it, cleared the session and passed both visible toggle assertions. The temporary journal had one independent entry. Evidence: `companion_app/test_outputs/stage-2/card-2a/smoke-single.log`. The earlier looping result is in `smoke.log` alongside it.
+
+## Card 2B passed
+
+Ran `node companion_app/tests/conversation.cjs http://127.0.0.1:43615 companion_app/test_outputs/stage-2/input/manifest.json companion_app/test_outputs/stage-2/card-2b/one-final.json --first-turn` (exit 0). The browser recorded the fixture, preserved the raw transcript and Jo spelling edit, received a real Gemma reply and detected Kokoro output through playback completion. The JSON contains timestamps in milliseconds including recorder stop, decode and first audible PCM. The earlier run in `one.json` exposed a capture-stop timing discrepancy and is retained for comparison.
+
+## Card 2C passed
+
+Ran `node companion_app/tests/clear.cjs http://127.0.0.1:43615`. Before the fix, delayed capability discovery requested old speech after Clear. The voice request now captures its cancellation ID before waiting. The rerun exited 0 across recording, transcription, pending chat, pending TTS and pending capabilities. Fresh sends carried empty history. A real one-turn conversation rerun with `conversation.cjs --first-turn` also exited 0. Evidence is in `companion_app/test_outputs/stage-2/card-2c/{before.log,after.log,live.json}`. The test journal had one independent entry about origami.
+
+## Card 2D evaluated
+
+Ran the complete browser runner against an isolated server on port 35109 with `companion_app/test_outputs/stage-2/input/manifest.json`. All 15 exchanges reached audible playback. The scored review in `companion_app/test_outputs/stage-2/card-2d/review.json` passed 10/15. Turns 1, 2, 3, 5 and 9 missed an acceptance criterion. Both the late name and corrected pencil-case recall passed. Card 2E is testing a more concrete response-planning instruction.
+
+## Card 2E first replay
+
+Ran `node companion_app/tests/conversation.cjs http://127.0.0.1:43235 companion_app/test_outputs/stage-2/input/manifest.json companion_app/test_outputs/stage-2/card-2e/conversation.json` (exit 0). All 15 replies played. Running `python3 companion_app/tests/score_conversation.py` with that transcript and its adjacent `review.json` returned 1, with 11/15 passing. Turns 2 (sunglasses offered as a hat), 5 (incorrect relationship after correction), 11 (eight words instead of five), and 14 (spoken unsupported expression tag) failed. The unit suite passed 3/3. A targeted parser change now strips the unsupported single-word expression prefix while retaining its speech text and using neutral emotion. Its regression check passed; a live replay is still required. Warm median recording-stop to first audible PCM was 7.32 s (14 turns). Resolve the remaining semantic failures before the stage commit.
+
+## Further Stage 2 verification
+
+The live runs in `verification-03` and `verification-04` scored 11/15 and 12/15. Synthetic candidate traces showed that a fluent rewrite sometimes discarded concrete suggestions or a corrected fact. The inference path now asks Gemma to plan and select between two candidate replies using the shared resident weights. In `verification-08`, the real voice loop passed 14/15. Turn 11 retained the café name and reached five words but ended with an incomplete verb. A further replay tests a model-generated standalone caption with the original title preserved. Evidence folders are under `companion_app/test_outputs/stage-2/`.
+
+## Stage 2 passed
+
+The full Chromium microphone replay on port 44343 completed with all 15 Kokoro replies played. `python3 companion_app/tests/score_conversation.py companion_app/test_outputs/stage-2/verification-09/conversation.json companion_app/test_outputs/stage-2/verification-09/review.json` passed 15/15. The transcript, raw timestamps, fictional name spelling edit and per-turn verdicts are saved in that directory. All three backend tests passed. The passing 2C cancellation test and isolated-journal inspection are recorded above.
+
 ## Next
 
-Start at [card 2A, repair the one-turn browser smoke test](handoff/stage-2.md#2a). The [starter prompt](handoff/README.md#starter-prompt) can be pasted into a new agent on this workstation. Update this link when the card passes. V1 is deferred.
+Continue with [card 3A, wire avatar activity](handoff/stage-3.md#3a). The [starter prompt](handoff/README.md#starter-prompt) can be pasted into a new agent on this workstation. Update this link when the card passes. V1 is deferred.
