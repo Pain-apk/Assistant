@@ -12,7 +12,7 @@ From the project root, use `./companion_app/run.sh` and open [Reze](http://127.0
 
 ```mermaid
 flowchart LR
-    T[Typed text or browser dictation] --> W[Web session in tab memory]
+    T[Typed text or local Whisper dictation] --> W[Web session in tab memory]
     C[CLI session in process memory] --> P[Persona and context builder]
     W -->|POST /api/chat| P
     J[(Reze's SQLite journal)] -->|Recent entries| P
@@ -21,13 +21,15 @@ flowchart LR
     G -->|Daily self-entry only| J
     P --> G
     G -->|Reply and expression| A[Chat UI and WebGL avatar]
-    A --> V[Browser speech and timed mouth animation]
+    A --> V[Local Kokoro speech and audio-driven mouth animation]
     G -->|Streamed reply| C
 ```
 
 **Conversation.** Every conversational reply comes from the local model. Each request includes Reze’s identity, her recent journal entries, and as many recent complete exchanges as fit within 2,048 tokens, reserving 256 tokens for her answer. Gemma’s chat template expects alternating roles, so the header travels with the oldest included user turn. If the newest message alone exceeds the budget, the caller gets an input error. Inference requests within one server process share a lock and one loaded model.
 
-**Expression and voice.** For web replies Gemma can prefix an expression such as `[smile]`. The backend removes recognized tags before displaying or speaking the answer. Untagged replies use a neutral expression. Microphone dictation and speech playback use the browser’s speech facilities. Voice processing and offline availability depend on the browser and installed voices. Mouth animation currently follows a timer.
+**Expression and voice.** For web replies Gemma can prefix an expression such as `[smile]`. The backend removes recognized tags before displaying or speaking the answer. Untagged replies use a neutral expression. The browser records the microphone and sends mono 16 kHz audio to local Whisper. Review the transcript and press Send. Reze speaks through Kokoro Heart on the CPU. Web Audio drives the mouth from the generated waveform. Mute or Clear stops playback.
+
+Run `./companion_app/setup_voice.sh` once to install the speech dependencies and download the local voices. Subsequent synthesis works offline. The first reply starts a worker that keeps the selected voice loaded. Kokoro Heart is the default on a full installation. A Piper-only installation uses Lessac. Start with `REZE_TTS_ENGINE=piper ./companion_app/run.sh` to select the faster voice or `REZE_TTS_ENGINE=kokoro ./companion_app/run.sh` to require Heart. The browser can use an installed local English system voice if the server has no speech assets.
 
 **Two memory lifetimes.** The tab or console owns the transcript in RAM. Clearing the chat or starting a fresh session removes that context. The server processes requests without storing a user profile, embeddings, transcripts, or chat summaries. Once per local calendar day on first use, Reze generates a short independent entry about a creative interest. That call receives only earlier self-entries. Only its output can enter SQLite. A unique date and transaction prevent duplicate daily entries. Reads and writes retain the five most recent entries. Chat can refer to an entry, but has no operation to edit it. This also means a preference invented during a chat is session-only.
 
