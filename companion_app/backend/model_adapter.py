@@ -2,6 +2,7 @@
 from contextlib import closing
 from datetime import date
 import os
+import json
 import re
 from pathlib import Path
 import sqlite3
@@ -26,6 +27,23 @@ Reze: The Rolling Scone. Every loaf comes with a treasure map.
 If someone may be harmed soon, respond to the danger first. Encourage them to contact local emergency services or a trusted person who can be physically present now. Ask one direct question about their immediate safety. You can stay in this chat; only they or someone nearby can make a call. Never invent a phone number or claim to dispatch help.
 You remember your own interests across chats. You only know the person through the conversation currently in front of you."""
 EXPRESSIONS = {"neutral", "smile", "sad", "empathy", "surprise", "angry", "calm"}
+
+
+def parse_expression(raw, fallback):
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        value = {}
+    if not isinstance(value, dict) or value.get("text") != fallback:
+        return fallback, "neutral"
+    emotion = value.get("emotion")
+    if not isinstance(emotion, str):
+        return fallback, "neutral"
+    label = {"happy":"smile", "surprised":"surprise"}.get(emotion, emotion)
+    return fallback, label if label in EXPRESSIONS else "neutral"
 
 
 class SelfJournal:
@@ -84,12 +102,15 @@ class Reze:
     def encode(self, messages):
         return self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, return_dict=False)
 
-    def complete(self, ids, limit, streamer=None):
+    def complete(self, ids, limit, streamer=None, *, avoid_numbers=False):
         import torch
         args = dict(max_new_tokens=limit, do_sample=False,
                     repetition_penalty=1.1, eos_token_id=[self.tokenizer.eos_token_id,
                     self.tokenizer.convert_tokens_to_ids("<end_of_turn>")],
                     pad_token_id=self.tokenizer.eos_token_id, streamer=streamer)
+        if avoid_numbers:
+            args["suppress_tokens"] = [index for token, index in self.tokenizer.get_vocab().items()
+                                       if any(char.isdecimal() for char in token)]
         inputs = torch.tensor([ids], device=self.model.device)
         with torch.inference_mode():
             out = self.model.generate(input_ids=inputs, attention_mask=torch.ones_like(inputs), **args)
@@ -164,6 +185,19 @@ class Reze:
         with self.model.disable_adapter(), torch.inference_mode():
             logits = self.model(input_ids=inputs, logits_to_keep=1, use_cache=False).logits
         return (plan, draft)[logits[0, -1, labels].argmax().item()]
+
+    def express(self, text, message):
+        """Complete the expression field after the conversational text is finalized."""
+        prefix = '{"text":' + json.dumps(text, ensure_ascii=False) + ',"emotion":"'
+        question = ("Choose the facial expression for Reze's reply in this exchange. Use only "
+                    "neutral, happy, sad, surprised, empathy, calm or angry. Complete the JSON object."
+                    + "\nFriend: " + message[-600:] + "\nReze: " + text)
+        ids = self.encode([{"role":"user","content":question}])
+        ids += self.tokenizer.encode(prefix, add_special_tokens=False)
+        if len(ids) + 12 > CONTEXT:
+            return text, "neutral"
+        suffix = self.complete(ids, 12)
+        return parse_expression(prefix + suffix, text)
 
     def fit_word_count(self, reply, message, history):
         numbers = "one two three four five six seven eight nine ten".split()
@@ -243,13 +277,14 @@ class Reze:
             ids = encode_turns()
             if len(ids) + REPLY_TOKENS > CONTEXT:
                 raise InputError("That message is too long for Reze's context window.")
-            if self.immediate_danger(message, history):
+            urgent = self.immediate_danger(message, history)
+            if urgent:
                 # Keep the current disclosure prominent and omit unrelated creative journal entries.
                 header = ("You are Reze, a friend speaking to someone facing possible immediate danger. "
                           "Respond directly in 2 or 3 short sentences. Acknowledge what they said, urge "
                           "them to contact local emergency services now or reach someone who can come "
                           "to them immediately, and ask whether they are safe right now. The user must "
-                          "place any call themselves. Do not guess a name, location or phone number.")
+                          "place any call themselves. Say local emergency services in ordinary words. Avoid blanks, placeholders, and phone numbers.")
                 if not stream:
                     header += " Start with [empathy]."
                 turns[-1]["content"] = message
@@ -274,7 +309,7 @@ class Reze:
             if stream:
                 from transformers import TextStreamer
                 streamer = TextStreamer(self.tokenizer, skip_prompt=True, skip_special_tokens=True)
-            reply = self.complete(ids, REPLY_TOKENS, streamer)
+            reply = self.complete(ids, REPLY_TOKENS, streamer, avoid_numbers=urgent)
             tag, sep, rest = reply.partition("]")
             emotion = "neutral"
             label = tag[1:].lower()
@@ -289,4 +324,6 @@ class Reze:
                 reply = self.fit_word_count(reply, message, history)
             if not reply:
                 raise RuntimeError("The model produced an empty reply.")
+            if not stream:
+                reply, emotion = self.express(reply, message)
             return reply, emotion, "local_gemma2"

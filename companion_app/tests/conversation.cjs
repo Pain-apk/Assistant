@@ -18,6 +18,20 @@ async function main() {
     page.setDefaultTimeout(180000);
     await page.addInitScript(installPlaybackProbe);
     await page.addInitScript(() => {
+      for (const Context of [window.WebGLRenderingContext, window.WebGL2RenderingContext].filter(Boolean)) {
+        for (const method of ['drawElements','drawArrays']) {
+          const draw = Context.prototype[method];
+          Context.prototype[method] = function(...args) {
+            const result = draw.apply(this,args);
+            if (window.times?.speakRequest && !window.times.animationFrame &&
+                this.canvas.dataset.activity === 'speaking') {
+              window.times.animationFrame = performance.now();
+              window.times.pose = this.canvas.dataset.expression;
+            }
+            return result;
+          };
+        }
+      }
       const stop = MediaRecorder.prototype.stop;
       MediaRecorder.prototype.stop = function () {window.times.stop=performance.now(); return stop.call(this);};
       const decode = AudioContext.prototype.decodeAudioData;
@@ -30,7 +44,12 @@ async function main() {
       window.fetch = async (...args) => {
         const endpoint = String(args[0]).split('/').pop();
         if (window.times) window.times[endpoint+'Request'] = performance.now();
+        if (endpoint === 'speak') window.times.spokenText=JSON.parse(args[1].body).text;
         const response = await fetchOriginal(...args);
+        if (endpoint === 'chat') {
+          const json = response.json.bind(response);
+          response.json = async () => { const data = await json(); window.times.validatedReply = performance.now(); return data; };
+        }
         if (window.times) window.times[endpoint+'Headers'] = performance.now();
         return response;
       };
@@ -86,6 +105,9 @@ async function main() {
       await page.waitForFunction(()=>window.playbackProbe.sounds.at(-1)?.outputMs > window.times.chatRequest);
       await page.waitForFunction(()=>window.playbackProbe.sounds.at(-1)?.endedMs > window.times.chatRequest);
       row.timingMs=await page.evaluate(()=>({...window.times,...window.playbackProbe.sounds.at(-1)}));
+      assert.equal(row.timingMs.spokenText,row.reply.replace(/[*_`#]/g,''));
+      assert.ok(Number.isFinite(row.timingMs.animationFrame));
+      assert.equal(row.timingMs.pose,({calm:'neutral',empathy:'sad'})[row.emotion] || row.emotion);
       save();
     }
   } catch(error) {result.error=String(error); save(); throw error;}

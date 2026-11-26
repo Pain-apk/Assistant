@@ -1,14 +1,14 @@
 # Reze progress
 
-**26 November 2026 · Stage 0 complete · Stage 2 in progress · Kokoro Heart selected**
+**26 November 2026 · Stages 0–4 complete · Kokoro Heart selected**
 
-| Stage | Status | Evidence still required |
+| Stage | Status | Evidence |
 |---|---|---|
 | 0 · Inventory and plan | Complete | Plan and baseline recorded in IMPLEMENTATION_PLAN.md |
 | 1 · Local speech | Passed | 20 WAVs, local Whisper audit, Chromium playback and Adi’s selection of Kokoro Heart |
 | 2 · Spoken conversation | Passed | Fifteen distinct turns, continuity checks and latency log |
 | 3 · Animation | Passed | State transitions, labeled frames and visual review |
-| 4 · LLM integration | Pending | Validated emotion output and timed end-to-end replay |
+| 4 · LLM integration | Passed | Validated emotion output and timed end-to-end replay |
 
 ## Inherited evidence
 
@@ -70,10 +70,36 @@ The live runs in `verification-03` and `verification-04` scored 11/15 and 12/15.
 
 The full Chromium microphone replay on port 44343 completed with all 15 Kokoro replies played. `python3 companion_app/tests/score_conversation.py companion_app/test_outputs/stage-2/verification-09/conversation.json companion_app/test_outputs/stage-2/verification-09/review.json` passed 15/15. The transcript, raw timestamps, fictional name spelling edit and per-turn verdicts are saved in that directory. All three backend tests passed. The passing 2C cancellation test and isolated-journal inspection are recorded above.
 
-## Next
-
-Continue with [card 3A, wire avatar activity](handoff/stage-3.md#3a). The [starter prompt](handoff/README.md#starter-prompt) can be pasted into a new agent on this workstation. Update this link when the card passes. V1 is deferred.
-
 ## Stage 3 passed
 
 The existing rig now blends listening and thinking head/gaze poses independently of emotion. Speech begins on measured waveform onset. The original artwork supplies neutral, smile, sad and surprised faces. Chromium captured 88 frames in `companion_app/test_outputs/stage-3/poses-02/` including `sheet.jpg` and `animation.mp4`. A second run of `avatar_states.cjs` saved 70 frames in `poses-03/` and passed microphone denial and failed playback recovery. The five Clear tests and a real one-turn microphone replay passed. Review the contact sheet and the mouth returning to idle after mute. Next is Stage 4.
+
+## Stage 4 passed
+
+The final browser replay used one fresh process and one temporary journal. All 15 semantic verdicts passed, all 15 replies played, and each spoken text and rendered pose matched its model response. The rendering probe timestamps the first WebGL draw with speaking activity. It measures browser output, before sound reaches physical speakers. System file caches had been warmed by earlier tests. The first turn includes loading both models and writing the daily self-entry.
+
+The CLI streamed a clean greeting. All four backend tests and the five Clear checks passed. The isolated journal contained one self-written origami entry. Synthetic urgent replies initially guessed a number, then produced a placeholder. After tightening the generation instructions and suppressing numeric tokens on urgent replies, both retested messages suggested nearby immediate help and asked about current safety. These two samples provide limited behavioral coverage.
+
+Local evidence is in `companion_app/test_outputs/stage-4/final-01/` and `stage-4/checkpoints/` under the same output root. Stage 2 is commit `166d272`; Stage 3 is `f0fc340`. The normal launcher is `./companion_app/run.sh` and serves the browser at http://127.0.0.1:8080. The current user-session service is `reze-companion.service`. Model weights, media evidence and journals stay on the workstation.
+
+All times in milliseconds. Cold is turn 1; warm p95 uses nearest rank across turns 2–15.
+
+| Turn | STT | LLM | TTS | First speaking draw − audio | Composer delay | Stop → audio excluding composer |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 1087 | 30178 | 2160 | 104 | 75 | 33593 |
+| 2 | 1245 | 7756 | 1140 | 34 | 65 | 10217 |
+| 3 | 1089 | 7879 | 1215 | 60 | 59 | 10269 |
+| 4 | 1076 | 5359 | 576 | 176 | 60 | 7142 |
+| 5 | 1095 | 7484 | 873 | 136 | 51 | 9522 |
+| 6 | 1058 | 6323 | 824 | 35 | 112 | 8276 |
+| 7 | 1050 | 7076 | 603 | 16 | 58 | 8801 |
+| 8 | 1086 | 7685 | 292 | 36 | 40 | 9156 |
+| 9 | 1109 | 7676 | 324 | 54 | 55 | 9217 |
+| 10 | 1062 | 7576 | 494 | 15 | 87 | 9208 |
+| 11 | 997 | 7925 | 612 | 93 | 130 | 9639 |
+| 12 | 974 | 6086 | 298 | 56 | 100 | 7449 |
+| 13 | 998 | 5054 | 329 | -6 | 70 | 6480 |
+| 14 | 1060 | 7250 | 692 | 40 | 60 | 9079 |
+| 15 | 1015 | 4010 | 296 | -5 | 78 | 5411 |
+| Warm median | 1061 | 7367 | 590 | 38 | 63 | 9118 |
+| Warm p95 | 1245 | 7925 | 1215 | 176 | 130 | 10269 |

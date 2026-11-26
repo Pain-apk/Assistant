@@ -12,6 +12,7 @@ class RezeTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "journal.db"
             reze = Reze(path)
+            reze.express = lambda text, message: (text, "smile" if text.startswith("Let") else "neutral")
             reze.load = Mock()
             reze.review_reply = lambda message, history, draft, plan: draft
             reze.immediate_danger = Mock(return_value=False)
@@ -46,3 +47,12 @@ class RezeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ExpressionTests(unittest.TestCase):
+    def test_generated_metadata_preserves_final_spoken_text(self):
+        from companion_app.backend.model_adapter import parse_expression
+        for raw, expected in [('{"text":"hello","emotion":"happy"}','smile'),
+                              ('```json\n{"text":"hello","emotion":"surprised"}\n```','surprise'),
+                              ('{}','neutral'), ('{"text":"hello","emotion":"unexpected"}','neutral'),
+                              ('{"text":','neutral')]:
+            self.assertEqual(parse_expression(raw,"hello"),("hello",expected))
