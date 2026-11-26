@@ -1,0 +1,5 @@
+.voice-env/
+voice_models/
+state/
+__pycache__/
+unsloth_compiled_cache/

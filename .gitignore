@@ -1,0 +1,22 @@
+# This workspace also contains training corpora, other projects and local weights.
+# Only the named Reze project files belong to the Assistant repository.
+/*
+!/.gitignore
+!/README.md
+!/IMPLEMENTATION_PLAN.md
+!/PROGRESS.md
+!/chat_cli.py
+!/companion_app/
+/companion_app/*
+!/companion_app/.gitignore
+!/companion_app/README.md
+!/companion_app/*.sh
+!/companion_app/backend/
+!/companion_app/frontend/
+!/companion_app/tests/
+/companion_app/frontend/avatar/
+/companion_app/test_outputs/
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.log
