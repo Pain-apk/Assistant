@@ -4,7 +4,18 @@
 
 Reze should feel like a friend you can talk with on this laptop. Gemma generates her words and conversational emotion. The microphone, playback engine and avatar renderer report what is actually happening, so the mouth can stop immediately when playback stops. The working scope is Reze. V1 is a later project.
 
-## Baseline from the workspace
+## Implementation cards
+
+Use the [handoff and copy-ready starter prompt](handoff/README.md#starter-prompt) to implement one card at a time. [PROGRESS.md](PROGRESS.md#next) identifies the next card. The specifications below preserve the original acceptance criteria.
+
+| Stage | Work instructions |
+|---|---|
+| 0 and 1 | [Completed voice comparison](PROGRESS.md#stage-1-results). Kokoro Heart selected. |
+| 2 | [Microphone, conversation, recall and scoring](handoff/stage-2.md#2a) |
+| 3 | [Activity states, expressions and visual checks](handoff/stage-3.md#3a) |
+| 4 | [Validated Gemma replies, speech, animation and release](handoff/stage-4.md#4a) |
+
+## Baseline at Stage 0
 
 | Component | Existing implementation | Open issue or missing proof |
 |---|---|---|

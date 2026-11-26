@@ -1,12 +1,12 @@
 # Reze progress
 
-**26 November 2026 · Stage 0 complete · Stage 1 passed · Kokoro Heart selected**
+**26 November 2026 · Stage 0 complete · Stage 2 in progress · Kokoro Heart selected**
 
 | Stage | Status | Evidence still required |
 |---|---|---|
 | 0 · Inventory and plan | Complete | Plan and baseline recorded in IMPLEMENTATION_PLAN.md |
 | 1 · Local speech | Passed | 20 WAVs, local Whisper audit, Chromium playback and Adi’s selection of Kokoro Heart |
-| 2 · Spoken conversation | Pending | Fifteen distinct turns, continuity checks and latency log |
+| 2 · Spoken conversation | In progress | Fifteen distinct turns, continuity checks and latency log |
 | 3 · Animation | Pending | State transitions, labeled frames and visual review |
 | 4 · LLM integration | Pending | Validated emotion output and timed end-to-end replay |
 
@@ -36,6 +36,12 @@ Chromium reached the first rendered Kokoro speech sample 1.69 s after the first 
 
 Local evidence is under `companion_app/test_outputs/stage-1/comparison-01/`: both WAV sets, `blind/listen.m3u`, `benchmark.json`, `intelligibility.json` and `browser-kokoro.json`. Reproduce the comparison with `python3 companion_app/tests/benchmark_speech.py NEW_RUN_DIR --gemma-pid PID` and the transcription audit with `companion_app/.voice-env/bin/python companion_app/tests/audit_speech.py NEW_RUN_DIR`. All three existing backend unit tests passed.
 
+## Stage 2 handoff
+
+- **Ready.** The 15-turn fixture, WAV generator and scoring tool are on GitHub in `eba4550`. On the original workstation, all 15 existing WAVs in `companion_app/test_outputs/stage-2/input/` match their recorded SHA-256 hashes and the planned utterances. An offline recognition preflight heard “Joe” for “Jo” and “head” for “hat.” Save real browser recognition separately.
+- **Failed diagnostic.** In `companion_app/test_outputs/stage-2/preflight-01.jsonl` the model remembered the pencil colors, then offered two guesses for Pip on turn 13 and called Jo “Sarah” on turns 14 and 15. This was a text-only run.
+- **Local work in progress.** Inspect the diffs in `companion_app/backend/model_adapter.py` (broader context for resolving references) and `companion_app/tests/speech_playback.cjs` (reusable audio probe). The backend unit suite passed 3/3. The browser conversation runner, corrected smoke controls, full scored run, and fresh-session checks are outstanding. Stage 2 is open.
+
 ## Next
 
-Exercise the 15-turn microphone conversation with Kokoro Heart. V1 is deferred.
+Start at [card 2A, repair the one-turn browser smoke test](handoff/stage-2.md#2a). The [starter prompt](handoff/README.md#starter-prompt) can be pasted into a new agent on this workstation. Update this link when the card passes. V1 is deferred.

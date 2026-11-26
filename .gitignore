@@ -5,6 +5,12 @@
 !/README.md
 !/IMPLEMENTATION_PLAN.md
 !/PROGRESS.md
+!/handoff/
+/handoff/*
+!/handoff/README.md
+!/handoff/stage-2.md
+!/handoff/stage-3.md
+!/handoff/stage-4.md
 !/chat_cli.py
 !/companion_app/
 /companion_app/*
