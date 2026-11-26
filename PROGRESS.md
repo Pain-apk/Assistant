@@ -7,7 +7,7 @@
 | 0 · Inventory and plan | Complete | Plan and baseline recorded in IMPLEMENTATION_PLAN.md |
 | 1 · Local speech | Passed | 20 WAVs, local Whisper audit, Chromium playback and Adi’s selection of Kokoro Heart |
 | 2 · Spoken conversation | Passed | Fifteen distinct turns, continuity checks and latency log |
-| 3 · Animation | Pending | State transitions, labeled frames and visual review |
+| 3 · Animation | Passed | State transitions, labeled frames and visual review |
 | 4 · LLM integration | Pending | Validated emotion output and timed end-to-end replay |
 
 ## Inherited evidence
@@ -73,3 +73,7 @@ The full Chromium microphone replay on port 44343 completed with all 15 Kokoro r
 ## Next
 
 Continue with [card 3A, wire avatar activity](handoff/stage-3.md#3a). The [starter prompt](handoff/README.md#starter-prompt) can be pasted into a new agent on this workstation. Update this link when the card passes. V1 is deferred.
+
+## Stage 3 passed
+
+The existing rig now blends listening and thinking head/gaze poses independently of emotion. Speech begins on measured waveform onset. The original artwork supplies neutral, smile, sad and surprised faces. Chromium captured 88 frames in `companion_app/test_outputs/stage-3/poses-02/` including `sheet.jpg` and `animation.mp4`. A second run of `avatar_states.cjs` saved 70 frames in `poses-03/` and passed microphone denial and failed playback recovery. The five Clear tests and a real one-turn microphone replay passed. Review the contact sheet and the mouth returning to idle after mute. Next is Stage 4.

@@ -1,5 +1,5 @@
 // Audio stays in the tab and the loopback server.
-export function createVoice({ mic, toggle, input, feedback, speaking, mouth }) {
+export function createVoice({ mic, toggle, input, feedback, speaking, mouth, listening }) {
   let audio;
   let source;
   let frame;
@@ -37,7 +37,7 @@ export function createVoice({ mic, toggle, input, feedback, speaking, mouth }) {
 
   async function speak(text) {
     stopSpeech();
-    if (!enabled) return;
+    if (!enabled || preparing) return;
     const id = speechId;
     await ready;
     if (id !== speechId) return;
@@ -76,16 +76,18 @@ export function createVoice({ mic, toggle, input, feedback, speaking, mouth }) {
         }
       };
       const waveform = new Float32Array(analyser.fftSize);
+      let audible = false;
       function animate() {
         if (id !== speechId) return;
         analyser.getFloatTimeDomainData(waveform);
         let energy = 0;
         for (const sample of waveform) energy += sample * sample;
-        mouth(Math.min(1, 5 * Math.sqrt(energy / waveform.length)));
+        const rms = Math.sqrt(energy / waveform.length);
+        if (!audible && rms > 0.003) { audible = true; speaking(true); }
+        mouth(Math.min(1, 5 * rms));
         frame = requestAnimationFrame(animate);
       }
       source.start();
-      speaking(true);
       animate();
     } catch (error) {
       if (id === speechId) {
@@ -96,6 +98,7 @@ export function createVoice({ mic, toggle, input, feedback, speaking, mouth }) {
   }
 
   function resetMic() {
+    listening(false);
     mic.classList.remove('recording');
     mic.setAttribute('aria-pressed', 'false');
     mic.title = 'Dictate locally (click to start or stop)';
@@ -158,6 +161,7 @@ export function createVoice({ mic, toggle, input, feedback, speaking, mouth }) {
       };
       capture.onerror = () => { if (id === recordingId) { cancelRecording(); feedback('Microphone recording failed.'); } };
       capture.start();
+      listening(true);
       mic.classList.add('recording');
       mic.setAttribute('aria-pressed', 'true');
       input.placeholder = 'Recording… click the microphone to finish.';

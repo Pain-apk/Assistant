@@ -55,7 +55,7 @@ async function main() {
       };
     });
     await page.goto(url);
-    await page.getByText('Online & Listening',{exact:true}).waitFor();
+    await page.locator('#avatar-canvas[data-activity=idle]').waitFor();
     for (const turn of option === '--first-turn' ? inputs.slice(0,1) : inputs) {
       const row = {id:turn.id};
       result.turns.push(row);

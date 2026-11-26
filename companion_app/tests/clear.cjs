@@ -26,7 +26,7 @@ async function check(browser,url,mode) {
   page.on('dialog',dialog=>dialog.accept());
   try {
     await page.goto(url,{waitUntil:'domcontentloaded'});
-    await page.getByText('Online & Listening',{exact:true}).waitFor();
+    await page.locator('#avatar-canvas[data-activity=idle]').waitFor();
     if(['recording','transcribe'].includes(mode)){
       await page.locator('#mic-btn').click();
       await page.waitForFunction(()=>document.querySelector('#mic-btn').classList.contains('recording'));

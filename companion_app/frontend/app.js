@@ -11,6 +11,7 @@ import { loadMeshAvatar } from './assets/mesh-avatar.js';
 const state = {
   avatar: null,
   isSpeaking: false,
+  isListening: false,
   voiceSynthesisEnabled: true,
   gazeTrackingEnabled: true,
   autoIdleEnabled: true,
@@ -67,8 +68,8 @@ async function initAvatar() {
       preserveMouthForm: true
     });
 
-    statusText.textContent = 'Online & Listening';
-    statusDot.className = 'status-dot pulse';
+    updateActivity();
+    canvas.dataset.expression = 'neutral';
     enableFloatingAvatar();
 
     // Start gaze tracking loop
@@ -147,16 +148,19 @@ window.addEventListener('mousemove', (e) => {
 });
 
 function updateGazeLoop() {
-  if (state.avatar && state.gazeTrackingEnabled) {
+  if (state.avatar) {
     // If user has not moved mouse for 3.5 seconds, gently center gaze
     const idleDuration = Date.now() - state.mouse.lastMoveTime;
     let targetX = state.mouse.targetGazeX;
     let targetY = state.mouse.targetGazeY;
 
-    if (idleDuration > 3500) {
+    if (idleDuration > 3500 || !state.gazeTrackingEnabled) {
       targetX = 0;
       targetY = 0;
     }
+
+    if (canvas.dataset.activity === 'thinking') { targetX -= 0.40; targetY -= 0.32; }
+    if (canvas.dataset.activity === 'listening') { targetY += 0.30; targetX += 0.12; }
 
     // Smooth exponential damping (lerp)
     const lerpFactor = 0.08;
@@ -199,6 +203,7 @@ function setCompanionEmotion(emotionKey, autoResetAfterMs = 7000) {
 
   const meta = EMOTION_META[emotionKey] || EMOTION_META.neutral;
   state.currentEmotion = emotionKey;
+  canvas.dataset.expression = meta.expr;
 
   // Update HUD Indicator
   emotionIcon.textContent = meta.icon;
@@ -251,16 +256,27 @@ idleToggle.addEventListener('change', (e) => {
 // ============================================================================
 // 4. SPEECH SYNTHESIS & REAL-TIME LIP-SYNC
 // ============================================================================
+function updateActivity() {
+  if (!state.avatar) return;
+  const activity = state.isListening ? 'listening' : state.isSpeaking ? 'speaking'
+    : state.isGenerating ? 'thinking' : 'idle';
+  if (canvas.dataset.activity === activity) return;
+  canvas.dataset.activity = activity;
+  statusText.textContent = {idle:'Ready', listening:'Listening…', thinking:'Thinking…', speaking:'Speaking…'}[activity];
+  statusDot.className = activity === 'speaking' ? 'status-dot speaking' : 'status-dot pulse';
+}
+
 const voice = createVoice({
   mic: micBtn, toggle: voiceToggleBtn, input: userInput,
   feedback: message => appendMessage('system', message),
   speaking(active) {
     state.isSpeaking = active;
     state.avatar?.setSpeaking(active);
-    if (state.avatar) {
-      statusText.textContent = active ? 'Speaking…' : 'Ready';
-      statusDot.className = active ? 'status-dot speaking' : 'status-dot pulse';
-    }
+    updateActivity();
+  },
+  listening(active) {
+    state.isListening = active;
+    updateActivity();
   },
   mouth(level) {
     state.avatar?.setVoiceLevel(level);
@@ -326,6 +342,7 @@ async function handleSendMessage(messageText) {
   userInput.style.height = 'auto';
 
   state.isGenerating = true;
+  updateActivity();
   typingIndicator.style.display = 'flex';
   messagesContainer.scrollTop = messagesContainer.scrollHeight;
 
@@ -356,14 +373,14 @@ async function handleSendMessage(messageText) {
 
     // 3. Drive Avatar Speech & Lip-Sync
     setCompanionEmotion(emotion);
-    voice.speak(reply);
+    await voice.speak(reply);
 
   } catch (err) {
     if (state.session !== session) return;
     typingIndicator.style.display = 'none';
     appendMessage('system', err.message || "Could not reach the local model.");
   } finally {
-    if (session === state.session) state.isGenerating = false;
+    if (session === state.session) { state.isGenerating = false; updateActivity(); }
   }
 }
 

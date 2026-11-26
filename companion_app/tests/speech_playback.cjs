@@ -135,7 +135,7 @@ async function main() {
       json: {reply: fixture, emotion: 'smile', engine: 'stage_1_fixture'},
     }));
     await page.goto(url.origin);
-    await page.getByText('Online & Listening', {exact: true}).waitFor();
+    await page.locator('#avatar-canvas[data-activity=idle]').waitFor();
     const voice = page.locator('#voice-synthesis-btn');
     const checks = [];
     async function speak(text, mode) {

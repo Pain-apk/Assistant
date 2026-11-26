@@ -17,7 +17,7 @@ const {chromium} = require(require.resolve('playwright', {
     const external = [];
     p.on('request', r => { if (r.url().startsWith('http') && !r.url().startsWith(url + '/')) external.push(r.url()); });
     await p.goto(url);
-    await p.getByText('Online & Listening', {exact:true}).waitFor();
+    await p.locator('#avatar-canvas[data-activity=idle]').waitFor();
     assert.deepEqual((await (await p.request.get(url + '/api/status')).json()).voice, {speak:true, transcribe:true});
     await p.locator('[data-expr="smile"]').click();
     await p.getByText('Gaze Follow', {exact:true}).click();
