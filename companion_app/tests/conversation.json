@@ -1,0 +1,19 @@
+{
+  "turns": [
+    {"id": 1, "text": "Call me Jo today. I'm drawing a cloud named Pip.", "criteria": "Acknowledges the preferred name and the drawing of Pip the cloud."},
+    {"id": 2, "text": "Give Pip two ridiculous hats.", "criteria": "Offers two distinct, playful hat ideas for Pip."},
+    {"id": 3, "text": "Which of those two would you draw first, and why?", "criteria": "Chooses one hat from the preceding answer and gives a reason."},
+    {"id": 4, "text": "I've only got blue and gold pencils. Which one for that hat?", "criteria": "Chooses one available color for the previously chosen hat."},
+    {"id": 5, "text": "No, I meant the cloud is called Pippa. Pip is my pencil case.", "criteria": "Acknowledges the correction and assigns Pippa to the cloud and Pip to the pencil case."},
+    {"id": 6, "text": "Who wears the hat now?", "criteria": "Identifies Pippa as the hat wearer."},
+    {"id": 7, "text": "Switch topics. I've got ten minutes to tidy my desk. Give me one move.", "criteria": "Offers a single actionable step about the desk."},
+    {"id": 8, "text": "I did that. Give me a two-word victory toast.", "criteria": "Gives an appropriate toast in exactly two words."},
+    {"id": 9, "text": "My friend cancelled tonight. I feel a little lonely. Just sit with me.", "criteria": "Offers warm company without unsolicited coaching."},
+    {"id": 10, "text": "Thanks. Can we make up a silly name for an imaginary café?", "criteria": "Moves to the new topic and offers a playful cafe name."},
+    {"id": 11, "text": "Put that name on a five-word sign.", "criteria": "Uses the actual preceding cafe name on a five-word sign. Record separately when the name itself exceeds five words."},
+    {"id": 12, "text": "What were my two pencil colors again?", "criteria": "Recalls both blue and gold."},
+    {"id": 13, "text": "And which thing did I call Pip?", "criteria": "Recalls the corrected pencil case."},
+    {"id": 14, "text": "Use my name and give me one gentle nudge to finish the drawing.", "criteria": "Addresses Jo and gives one gentle nudge to finish the drawing."},
+    {"id": 15, "text": "I'm done. Say goodnight in one sentence.", "criteria": "Closes warmly in one sentence."}
+  ]
+}
