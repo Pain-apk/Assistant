@@ -107,3 +107,17 @@ All times in milliseconds. Cold is turn 1; warm p95 uses nearest rank across tur
 ## Companion review · 27 November 2026
 
 The emoji speech regression was reproduced and fixed in `4881627`. Six new turns exposed slow turn-taking and a missed emotional pivot. The next task is [U1 in the companion update](handoff/companion-update.md). U1–U6 are planned work.
+
+### U1 passed · 27 November 2026
+
+Six held-out turns about a boot garden reached actual browser playback. Recording stop to first audible PCM took 34.15 s cold; five warm turns took 4.95, 6.29, 5.29, 6.19 and 6.78 s (median 6.19 s, nearest-rank p95 6.78 s). This includes composer delay. No transcript edits were needed. The 650 ms mid-sentence silence stayed within one manually stopped recording. When the speaker disclosed missing their sister, Reze switched to sad but spoke about tending plants without mentioning the sister. She answered the request for quiet with “I'm here” and later recalled the sign. The browser emoji regression passed.
+
+Run directory `D=companion_app/test_outputs/companion-update/U1-01`, isolated server `URL=http://127.0.0.1:36411`. Commands from the project root:
+
+```bash
+python3 companion_app/tests/make_conversation_audio.py "$D/input" --fixture companion_app/tests/companion_turns.json
+node companion_app/tests/conversation.cjs "$URL" "$D/input/manifest.json" "$D/conversation.json"
+node companion_app/tests/speech_playback.cjs "$URL" kokoro "$D/emoji.json"
+```
+
+The manifest holds the source lines, audio durations and hashes. The conversation report holds raw and submitted text, replies, emotion, pose and browser timestamps. Next is U2, the opt-in hands-free mode; retain this fixture for comparison.

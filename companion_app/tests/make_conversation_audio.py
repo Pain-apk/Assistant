@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import io
 import os
 from pathlib import Path
 import subprocess
@@ -14,8 +15,9 @@ APP = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--fixture", type=Path, default=Path(__file__).with_name("conversation.json"))
     args = parser.parse_args()
-    rows = json.loads(Path(__file__).with_name("conversation.json").read_text())["turns"]
+    rows = json.loads(args.fixture.read_text())["turns"]
     args.output.mkdir(parents=True, exist_ok=True)
     names = ["manifest.json", *(f"{row['id']:02}.wav" for row in rows)]
     if any((args.output / name).exists() for name in names):
@@ -26,7 +28,18 @@ def main():
 
     for row in rows:
         path = args.output / f"{row['id']:02}.wav"
-        spoken = voice.run("speak", row["text"].encode())
+        parts = row.get("parts", [row["text"]])
+        joined = io.BytesIO()
+        with wave.open(joined, "wb") as output:
+            for index, part in enumerate(parts):
+                with wave.open(io.BytesIO(voice.run("speak", part.encode()))) as clip:
+                    if index == 0:
+                        output.setparams(clip.getparams())
+                    if index:
+                        output.writeframes(bytes(round(clip.getframerate() * row["pause_ms"] / 1000)
+                                                * clip.getsampwidth() * clip.getnchannels()))
+                    output.writeframes(clip.readframes(clip.getnframes()))
+        spoken = joined.getvalue()
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-n", "-i", "pipe:0",
                         "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", str(path)],
                        input=spoken, check=True)

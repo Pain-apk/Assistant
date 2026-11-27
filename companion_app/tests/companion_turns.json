@@ -1,0 +1,33 @@
+{
+  "turns": [
+    {
+      "id": 1,
+      "text": "I planted basil in an old boot. Give my tiny garden a ridiculous slogan."
+    },
+    {
+      "id": 2,
+      "text": "Would you put that on a sign?"
+    },
+    {
+      "id": 3,
+      "text": "Actually I started gardening because I miss my sister.",
+      "parts": [
+        "Actually I started gardening",
+        "because I miss my sister."
+      ],
+      "pause_ms": 650
+    },
+    {
+      "id": 4,
+      "text": "Just keep me company for a minute. We can be quiet."
+    },
+    {
+      "id": 5,
+      "text": "I'm back. What were we going to put the sign beside?"
+    },
+    {
+      "id": 6,
+      "text": "Tell me one small thing you would like to grow yourself."
+    }
+  ]
+}
