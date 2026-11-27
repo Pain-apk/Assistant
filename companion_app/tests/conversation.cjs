@@ -105,7 +105,12 @@ async function main() {
       await page.waitForFunction(()=>window.playbackProbe.sounds.at(-1)?.outputMs > window.times.chatRequest);
       await page.waitForFunction(()=>window.playbackProbe.sounds.at(-1)?.endedMs > window.times.chatRequest);
       row.timingMs=await page.evaluate(()=>({...window.times,...window.playbackProbe.sounds.at(-1)}));
-      assert.equal(row.timingMs.spokenText,row.reply.replace(/[*_`#]/g,''));
+      // Compare the lexical content; fixed normal-text, emoji and punctuation cases
+      // are checked exactly in speech_playback.cjs.
+      const words = text => text.replace(/[0-9#*]\uFE0F?\u20E3/gu,' ').replace(/[*_`#]/g,'')
+        .match(/[\p{L}\p{M}\p{N}]+/gu)?.map(word => word.replace(/[\uFE0E\uFE0F]/gu,'')).filter(Boolean) || [];
+      assert.deepEqual(words(row.timingMs.spokenText), words(row.reply));
+      assert.doesNotMatch(row.timingMs.spokenText, /\p{Emoji_Presentation}|\u20E3|\uFE0F/u);
       assert.ok(Number.isFinite(row.timingMs.animationFrame));
       assert.equal(row.timingMs.pose,({calm:'neutral',empathy:'sad'})[row.emotion] || row.emotion);
       save();

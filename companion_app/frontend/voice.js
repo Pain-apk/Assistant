@@ -1,4 +1,18 @@
 // Audio stays in the tab and the loopback server.
+const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'});
+
+function speechText(text) {
+  let spoken = '';
+  for (const {segment} of graphemes.segment(text)) {
+    // A joined emoji, flag or keycap is one grapheme. Keep plain digits and text symbols.
+    const emoji = /\p{Emoji_Presentation}|\p{Extended_Pictographic}|\u20e3/u.test(segment)
+      && !/^[©®™]$/u.test(segment);
+    spoken += emoji ? ' ' : segment;
+  }
+  return spoken.replace(/[*_`#]/g, '').replace(/[ \t]+/g, ' ')
+    .replace(/ +([,.!?;:…])/g, '$1').trim();
+}
+
 export function createVoice({ mic, toggle, input, feedback, speaking, mouth, listening }) {
   let audio;
   let source;
@@ -41,7 +55,8 @@ export function createVoice({ mic, toggle, input, feedback, speaking, mouth, lis
     const id = speechId;
     await ready;
     if (id !== speechId) return;
-    const clean = text.replace(/[*_`#]/g, '');
+    const clean = speechText(text);
+    if (!clean) return;
     try {
       if (!capabilities.speak) {
         const voice = window.speechSynthesis?.getVoices().find(v => v.localService && v.lang.startsWith('en'));

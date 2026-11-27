@@ -138,13 +138,20 @@ async function main() {
     await page.locator('#avatar-canvas[data-activity=idle]').waitFor();
     const voice = page.locator('#voice-synthesis-btn');
     const checks = [];
-    async function speak(text, mode) {
+    async function speak(text, mode, expectedSpeech = text) {
       fixture = text;
       const sent = speechRequests.length;
       const index = checks.length;
       await page.locator('#user-input').fill('Please read the voice test sentence.');
       await page.locator('#send-btn').click();
       await page.getByText(text, {exact: true}).waitFor();
+      if (mode === 'emoji-only') {
+        await page.waitForLoadState('networkidle');
+        assert.equal(speechRequests.length, sent, 'Emoji-only reply requested speech');
+        assert.equal(await page.evaluate(() => window.playbackProbe.sounds.length), index);
+        assert.equal(await page.locator('.message-row.system').count(), 0);
+        return;
+      }
       if (mode === 'muted') {
         assert.equal(await voice.getAttribute('aria-pressed'), 'false');
         assert.equal(speechRequests.length, sent, 'Muted reply requested synthesis');
@@ -169,13 +176,14 @@ async function main() {
           stopIssued: source.stopIssuedMs !== undefined,
         };
       }, index);
-      assert.equal(speechRequests[sent], text);
+      assert.equal(speechRequests[sent], expectedSpeech);
       assert.ok(timing.gestureToFirstAudioMs > 0);
       assert.equal(timing.stopIssued, mode !== 'finish');
       if (mode !== 'finish') assert.ok(timing.elapsedPlaybackMs < timing.clipDurationMs, 'Interrupted speech continued');
       checks.push({mode, text, ...timing});
     }
-    await speak('Good morning. Shall we draw something together?', 'finish');
+    await speak('Good morning 👋🏽! Ready👩🏽‍💻for 2 rounds 🇮🇳 1️⃣? ❤️', 'finish', 'Good morning! Ready for 2 rounds?');
+    await speak('👋🏽🎉😊 🇮🇳 👩🏽‍💻 ❤️ 1️⃣', 'emoji-only');
     await speak('First, draw a circle. Next, add two little wings, and imagine a bird crossing the sky.', 'mute');
     await speak('This muted sentence should stay on the screen.', 'muted');
     await voice.click();
