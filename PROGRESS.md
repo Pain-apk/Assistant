@@ -103,3 +103,7 @@ All times in milliseconds. Cold is turn 1; warm p95 uses nearest rank across tur
 | 15 | 1015 | 4010 | 296 | -5 | 78 | 5411 |
 | Warm median | 1061 | 7367 | 590 | 38 | 63 | 9118 |
 | Warm p95 | 1245 | 7925 | 1215 | 176 | 130 | 10269 |
+
+## Companion review · 27 November 2026
+
+The emoji speech regression was reproduced and fixed in `4881627`. Six new turns exposed slow turn-taking and a missed emotional pivot. The next task is [U1 in the companion update](handoff/companion-update.md). U1–U6 are planned work.

@@ -7,3 +7,5 @@ This repository tracks the application source and its staged implementation plan
 See the [application guide](companion_app/README.md), [implementation plan](IMPLEMENTATION_PLAN.md) and [progress log](PROGRESS.md).
 
 To continue implementation, use the [step-by-step agent handoff and starter prompt](handoff/README.md). The [progress log](PROGRESS.md#next) points to the first unfinished card.
+
+For the post-release companion update, start with the [live review, research and implementation cards](handoff/companion-update.md).
